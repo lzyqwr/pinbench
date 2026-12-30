@@ -1,6 +1,12 @@
 # USD per million tokens. Source + date per row; an unpriced model refuses to run.
 version: 1
 checked: 2026-10-26
+# Only list redirects already in effect. These pins are rejected, never rewritten.
+retired:
+  gemini-4-argon:
+    target: gemini-4-carbon
+    since: 2026-12-15
+    source: https://github.com/google-gemini/gemini-skills/blob/f4f25e3c8b55af599231b0a00f97dfd56d031cb2/skills/gemini-api-dev/references/migration.md#L53
 models:
   claude-sonnet-5-5:
     input: 2.00

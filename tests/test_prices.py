@@ -96,3 +96,32 @@ models:
     )
     with pytest.raises(prices.PricesError, match="request_defaults must be a mapping"):
         prices.load(path)
+
+
+def test_retired_id_cannot_regain_a_price(tmp_path):
+    path = _write(tmp_path, """\
+retired:
+  old: {target: new, since: 2026-12-15, source: "https://example.org/change"}
+models:
+  old: {input: 1.0, output: 2.0}
+""")
+    with pytest.raises(prices.PricesError, match="old.*both priced and retired"):
+        prices.load(path)
+
+
+@pytest.mark.parametrize("entry", [
+    "old: new",
+    "old: {target: old, since: 2026-12-15, source: notice}",
+    "old: {target: new, since: '2026-02-30', source: notice}",
+    "old: {target: new, since: 2026-12-15}",
+])
+def test_malformed_retirement_is_refused(tmp_path, entry):
+    path = _write(tmp_path, f"models: {{}}\nretired:\n  {entry}\n")
+    with pytest.raises(prices.PricesError, match="retired"):
+        prices.load(path)
+
+
+def test_invalid_yaml_date_is_a_prices_error(tmp_path):
+    path = _write(tmp_path, "models: {}\nretired:\n  old: {target: new, since: 2026-02-30, source: notice}\n")
+    with pytest.raises(prices.PricesError, match="invalid prices YAML"):
+        prices.load(path)

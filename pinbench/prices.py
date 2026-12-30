@@ -9,6 +9,7 @@ truth read from this file -- never a type the runner has to coerce or guess at).
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 from typing import Optional
 
@@ -55,18 +56,53 @@ class PriceRow:
         )
 
 
+@dataclass(frozen=True)
+class Redirect:
+    target: str
+    since: date
+    source: str
+
+
 @dataclass
 class Prices:
     version: int
     checked: str
     rows: dict
+    retired: dict[str, Redirect] = field(default_factory=dict)
+
+
+def _load_retired(entries, models):
+    if not isinstance(entries, dict):
+        raise PricesError("prices: retired must be a mapping")
+    retired = {}
+    for model, info in entries.items():
+        if model in models:
+            raise PricesError(f"prices: {model} is both priced and retired")
+        if not isinstance(model, str) or not model.strip() or not isinstance(info, dict):
+            raise PricesError(f"prices: invalid retired entry for {model!r}")
+        target, source = info.get("target"), info.get("source")
+        if not isinstance(target, str) or not target.strip() or target in entries:
+            raise PricesError(f"prices: retired {model} needs a non-retired target")
+        if not isinstance(source, str) or not source.strip():
+            raise PricesError(f"prices: retired {model} needs a source")
+        try:
+            since = date.fromisoformat(str(info.get("since")))
+        except ValueError as exc:
+            raise PricesError(f"prices: retired {model} needs an ISO date in since") from exc
+        retired[model] = Redirect(target, since, source)
+    return retired
 
 
 def load(path) -> Prices:
     path = Path(path)
-    raw = yaml.safe_load(path.read_text()) or {}
+    try:
+        raw = yaml.safe_load(path.read_text()) or {}
+    except (yaml.YAMLError, ValueError) as exc:
+        # YAML resolves unquoted dates before the retirement entries are parsed.
+        raise PricesError(f"{path}: invalid prices YAML: {exc}") from exc
     if "models" not in raw:
         raise PricesError(f"{path}: missing 'models'")
+    retired = _load_retired(raw.get("retired", {}), raw["models"])
     rows = {}
     for model, body in raw["models"].items():
         if "input" not in body or "output" not in body:
@@ -87,7 +123,7 @@ def load(path) -> Prices:
             request_defaults=request_defaults,
             batch_multiplier=batch_multiplier,
         )
-    return Prices(version=raw.get("version", 1), checked=str(raw.get("checked", "")), rows=rows)
+    return Prices(version=raw.get("version", 1), checked=str(raw.get("checked", "")), rows=rows, retired=retired)
 
 
 def price_row(prices: Prices, model_id: str) -> Optional[PriceRow]:

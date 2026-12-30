@@ -56,6 +56,12 @@ class PlanResult:
 
 
 def _require_price_and_route(model_id, prices):
+    redirect = prices.retired.get(model_id)
+    if redirect:
+        raise PlanRefused(
+            f"{model_id} redirects to {redirect.target} from {redirect.since}. "
+            f"Check its price and pin {redirect.target} explicitly."
+        )
     if prices.rows.get(model_id) is None:
         raise PlanRefused(f"no price row for '{model_id}'")
     providers.route(model_id)  # raises NoAdapterError -> caller wraps as PlanRefused
@@ -111,7 +117,7 @@ def _batch_prices(prices, *model_ids) -> "prices_mod.Prices":
             rows[model_id] = prices.rows[model_id].at_batch()
         except prices_mod.PricesError as exc:
             raise PlanRefused(str(exc)) from exc
-    return prices_mod.Prices(version=prices.version, checked=prices.checked, rows=rows)
+    return prices_mod.Prices(version=prices.version, checked=prices.checked, rows=rows, retired=prices.retired)
 
 
 @dataclass

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+An optional `retired` mapping in the prices file records active redirects with
+their target, effective date and source. Planning refuses a retired pin before
+spending and names the replacement. A retired id cannot also have a price row.
+
 Simultaneous starts and stale lock takeovers now claim one writer per run name.
 A resume re-reads its checkpoint under the lock. A refused first batch create
 no longer leaves an empty run directory behind.
