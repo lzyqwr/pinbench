@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+The judge's single `extra` count is split in two. The judge prompt asked for real findings
+missing from the rubric, yet `judge_extra` held a candidate for having more of them. The judge
+now returns `false_positive` (stated defects or claims the input does not support), which feeds
+`judge_extra`, and `new_finding` (correct, but not on the rubric), which is reported and never
+penalized. `extra_tolerance` now limits false positives only. A reply without both counts is a
+judge error.
+
+- `review.yaml` sets `extra_tolerance` to 0.17 (was 0.5): one more false positive than the
+  incumbent over its six items, to absorb one judge miscount. The old allowance was larger because
+  the old count included real findings. The built-in default stays 0.5.
+- The judge prompt hash changes, so judge runs from before and after are not comparable.
+- Old runs still report with their recorded count and verdict.
+- An unfinished old judge run, including one with a submitted judge batch, cannot be resumed
+  after upgrading, so finish it first.
+- Old judged runs cannot be an incumbent source for `--reuse-incumbent`.
+- Custom rubrics that talk about "extra" findings must be reworded, because the judge no longer
+  returns that field.
+- Two example suite files changed (`review.yaml` and `summaries-facts.yaml`), so
+  `pinbench bump` refuses a `verdict.json` written before this change for those suites until
+  `pinbench report` is run again.
+
 An optional `retired` mapping in the prices file records active redirects with
 their target, effective date and source. Planning refuses a retired pin before
 spending and names the replacement. A retired id cannot also have a price row.
