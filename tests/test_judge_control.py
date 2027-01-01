@@ -19,8 +19,10 @@ PRICES = ROOT / "examples" / "prices.yaml"
 class _Judge:
     def __init__(self, hits, extra):
         self.hits, self.extra = hits, extra
+        self.timeouts = []
 
     def call(self, model_id, system, user_input, max_tokens, api_key, params=None, timeout=60):
+        self.timeouts.append(timeout)
         # Echo back the first `hits` rubric ids named in the prompt.
         ids = [line.split(":")[0].strip("- ").strip() for line in user_input.splitlines() if line.startswith("- ")]
         body = json.dumps({"hit": ids[: self.hits], "false_positive": self.extra, "new_finding": 5, "notes": "n"})
@@ -39,6 +41,15 @@ def test_strict_judge_passes_every_control(monkeypatch, tmp_path):
     rc, rec = _run(monkeypatch, tmp_path, _Judge(hits=1, extra=1))
     assert rc == 0
     assert len(rec["results"]) == 10 and all(r["pass"] for r in rec["results"])
+
+
+def test_controls_use_configured_timeout(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "pinbench.yaml").write_text("timeout_s: 240\n")
+    fake = _Judge(hits=1, extra=1)
+    rc, rec = _run(monkeypatch, tmp_path, fake)
+    assert rc == 0
+    assert fake.timeouts == [240] * len(rec["results"])
 
 
 def test_lenient_judge_is_red(monkeypatch, tmp_path):

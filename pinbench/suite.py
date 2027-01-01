@@ -101,6 +101,7 @@ class Suite:
     # A per-suite cost cap override. None means the suite states no opinion; the caller's
     # precedence (cli.resolve_cap) falls through to pinbench.yaml, then the built-in None.
     cap_usd: Optional[float] = None
+    timeout_s: Optional[int] = None
 
 
 def _parse_rubric_points(raw_points, item_id) -> list:
@@ -216,24 +217,16 @@ def raw_load(path) -> dict:
 
 
 def peek_overrides(path) -> dict:
-    """{"cap_usd": bool, "judge": set-of-keys, "policy": set-of-keys} -- which of those a
+    """{"cap_usd": bool, "timeout_s": bool, "judge": set-of-keys, "policy": set-of-keys} -- which of those a
     suite's own file sets explicitly, for a caller (e.g. `pinbench config`) that reports
     where each effective value came from."""
     raw = raw_load(path)
     return {
         "cap_usd": "cap_usd" in raw,
+        "timeout_s": "timeout_s" in raw,
         "judge": set((raw.get("judge") or {}).keys()),
         "policy": set((raw.get("policy") or {}).keys()),
     }
-
-
-def _parse_cap_usd(raw, path) -> Optional[float]:
-    if "cap_usd" not in raw:
-        return None
-    try:
-        return config_mod.check_cap_usd(raw["cap_usd"])
-    except config_mod.ConfigError as exc:
-        raise SuiteError(f"{path}: {exc}") from exc
 
 
 def load(path, judge_defaults: Optional[dict] = None, policy_defaults: Optional[dict] = None) -> Suite:
@@ -246,7 +239,11 @@ def load(path, judge_defaults: Optional[dict] = None, policy_defaults: Optional[
 
     scoring = _parse_scoring(raw)
     policy = _parse_policy(raw, defaults=policy_defaults)
-    cap_usd = _parse_cap_usd(raw, path)
+    try:
+        cap_usd = config_mod.check_cap_usd(raw["cap_usd"]) if "cap_usd" in raw else None
+        timeout_s = config_mod.check_timeout_s(raw["timeout_s"]) if "timeout_s" in raw else None
+    except config_mod.ConfigError as exc:
+        raise SuiteError(f"{path}: {exc}") from exc
 
     judge_mode = scoring.labels == "judge"
     items = _parse_items(raw.get("items", []), judge_mode)
@@ -275,6 +272,7 @@ def load(path, judge_defaults: Optional[dict] = None, policy_defaults: Optional[
         params=dict(raw.get("params") or {}),
         judge=judge,
         cap_usd=cap_usd,
+        timeout_s=timeout_s,
     )
 
 

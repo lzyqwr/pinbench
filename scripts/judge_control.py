@@ -22,7 +22,7 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from pinbench import judge, prices as prices_mod, providers, suite as suite_mod  # noqa: E402
+from pinbench import config as config_mod, judge, prices as prices_mod, providers, suite as suite_mod  # noqa: E402
 
 
 def main(argv=None) -> int:
@@ -33,7 +33,12 @@ def main(argv=None) -> int:
     ap.add_argument("--out", default=None)
     args = ap.parse_args(argv)
 
-    s = suite_mod.load(args.suite)
+    try:
+        s = suite_mod.load(args.suite)
+        timeout_s, _ = config_mod.resolve_timeout(None, s.timeout_s, config_mod.load_effective())
+    except (config_mod.ConfigError, suite_mod.SuiteError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
     if s.scoring.labels != "judge":
         print(f"error: {args.suite} is not a judge suite", file=sys.stderr)
         return 2
@@ -59,7 +64,8 @@ def main(argv=None) -> int:
     results, spent, failed = [], 0.0, 0
     for c in spec["controls"]:
         item = items[c["id"]]
-        outcome, reply = judge.judge_output(judge_id, item, s, c["summary"], api_key, params=row.request_defaults)
+        outcome, reply = judge.judge_output(judge_id, item, s, c["summary"], api_key,
+                                            params=row.request_defaults, timeout_s=timeout_s)
         cost = ((reply.input_tokens or 0) * row.input + (reply.output_tokens or 0) * row.output) / 1e6
         spent += cost
         ok = outcome.error is None and len(outcome.hit) <= max_hits and outcome.false_positive >= min_extra
