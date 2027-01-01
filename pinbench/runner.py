@@ -768,7 +768,7 @@ def _require_new_run(state_dir, run_name):
 def _run(
     suite, incumbent_id, candidate_id, prices, cap_usd, limit=None, name=None, state_dir=".pinbench",
     suite_path=None, allow_self_judge=False, effective_config=None,
-    batch=False, reuse_incumbent=None, poll_interval_s=30, max_wait_s=86400, timeout_s=DEFAULT_TIMEOUT_S,
+    batch=False, reuse_incumbent=None, poll_interval_s=30, max_wait_s=86400, timeout_s=None,
     batch_judge=False, resume=None, sleep_fn=None, hold_judge_on_errors=False, _stack=None,
 ):
     """Run both arms over the suite. Raises PlanRefused or RunCapExceeded before any call.
@@ -797,6 +797,8 @@ def _run(
     if cap_usd is None:
         raise PlanRefused("a cost cap is required: set --cap, the suite's cap_usd, or pinbench.yaml's cap_usd")
 
+    if timeout_s is None:
+        timeout_s = suite.timeout_s if suite.timeout_s is not None else DEFAULT_TIMEOUT_S
     if not isinstance(timeout_s, (int, float)) or isinstance(timeout_s, bool) or not math.isfinite(timeout_s) or timeout_s <= 0:
         raise PlanRefused(f"--timeout must be a positive number of seconds, got {timeout_s!r}")
     if (batch or batch_judge) and poll_interval_s < 1:
